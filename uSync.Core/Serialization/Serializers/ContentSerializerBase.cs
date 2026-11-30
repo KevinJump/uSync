@@ -1069,9 +1069,7 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
     /// </remarks>
     protected override async Task<SyncAttempt<TObject>> ProcessDeleteAsync(XElement node, Guid key, string alias, SyncSerializerOptions options)
     {
-        if (CanMoveToRecycleBin is false
-            || IsDeleteFromRecycleBin(node)
-            || options.GetSetting(uSyncConstants.DefaultSettings.MoveToRecycleBin, uSyncConstants.DefaultSettings.MoveToRecycleBin_Default) is false)
+        if (DeleteMovesToRecycleBin(node, options) is false)
             return await base.ProcessDeleteAsync(node, key, alias, options);
 
         var item = await FindItemAsync(key);
@@ -1106,6 +1104,30 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
     private static bool IsDeleteFromRecycleBin(XElement node)
         => uSyncConstants.Xml.RecycleBinDelete.Equals(
             node.Attribute(uSyncConstants.Xml.RecycleBin)?.Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///  will importing this delete move the item to the recycle bin (rather than delete it)?
+    /// </summary>
+    private bool DeleteMovesToRecycleBin(XElement node, SyncSerializerOptions options)
+        => CanMoveToRecycleBin
+            && IsDeleteFromRecycleBin(node) is false
+            && options.GetSetting(uSyncConstants.DefaultSettings.MoveToRecycleBin, uSyncConstants.DefaultSettings.MoveToRecycleBin_Default);
+
+    /// <summary>
+    ///  a delete that moves the item to the recycle bin is no change when the item is already
+    ///  in the bin, the same as the import (otherwise reports show the delete every time).
+    /// </summary>
+    public override async Task<ChangeType> IsCurrentAsync(XElement node, XElement? current, SyncSerializerOptions options)
+    {
+        if (current is not null
+            && node.IsEmptyItem()
+            && node.GetEmptyAction() == SyncActionType.Delete
+            && DeleteMovesToRecycleBin(node, options)
+            && current.Element(uSyncConstants.Xml.Info)?.Element("Trashed").ValueOrDefault(false) is true)
+            return ChangeType.NoChange;
+
+        return await base.IsCurrentAsync(node, current, options);
+    }
 
     public override async Task<SyncAttempt<XElement>> SerializeEmptyAsync(TObject item, SyncActionType change, string alias)
     {

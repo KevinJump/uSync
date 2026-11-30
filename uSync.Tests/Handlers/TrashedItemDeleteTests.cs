@@ -174,6 +174,43 @@ public class TrashedItemDeleteTests : UmbracoIntegrationTest
         Assert.That(MediaService.GetById(media.Key), Is.Null);
     }
 
+    // reports have to agree with the import: a delete that would only move the item to the
+    // bin is no change when it is already there.
+    [TestCase(null, true, ChangeType.NoChange, Description = "plain delete, setting on")]
+    [TestCase(CoreConstants.Xml.RecycleBinMove, true, ChangeType.NoChange, Description = "trashed-as-delete, setting on")]
+    [TestCase(CoreConstants.Xml.RecycleBinDelete, true, ChangeType.Delete, Description = "emptied from the bin, always deletes")]
+    [TestCase(null, false, ChangeType.Delete, Description = "setting off, deletes outright")]
+    public async Task Report_DeleteOfABinnedItem(string? recycleBin, bool moveToRecycleBin, ChangeType expected)
+    {
+        var content = CreateContent();
+        ContentService.MoveToRecycleBin(content);
+
+        var change = await ContentSerializer.IsCurrentAsync(DeleteNode(content.Key, "Content", recycleBin), Options(moveToRecycleBin));
+
+        Assert.That(change, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public async Task Report_DeleteOfALiveItem_WithMoveToRecycleBin_IsADelete()
+    {
+        var media = CreateMedia();
+
+        var change = await MediaSerializer.IsCurrentAsync(DeleteNode(media.Key, "Media"), Options(true));
+
+        Assert.That(change, Is.EqualTo(ChangeType.Delete));
+    }
+
+    [Test]
+    public async Task Report_DeleteOfABinnedMediaItem_WithMoveToRecycleBin_IsNoChange()
+    {
+        var media = CreateMedia();
+        MediaService.MoveToRecycleBin(media);
+
+        var change = await MediaSerializer.IsCurrentAsync(DeleteNode(media.Key, "Media"), Options(true));
+
+        Assert.That(change, Is.EqualTo(ChangeType.NoChange));
+    }
+
     [Test]
     public async Task MoveDelete_OfAnItemAlreadyInTheBin_IsNoChange()
     {
