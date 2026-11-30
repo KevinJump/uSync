@@ -20,6 +20,7 @@ public abstract class PublishableContentBaseSerializer<TObject> : ContentSeriali
 {
     protected readonly IUserService _userService;
 
+    [Obsolete("Use the constructor with SyncSegmentMapperCollection, will be removed in v19")]
     protected PublishableContentBaseSerializer(
         IEntityService entityService,
         ILanguageService languageService,
@@ -29,7 +30,20 @@ public abstract class PublishableContentBaseSerializer<TObject> : ContentSeriali
         UmbracoObjectTypes umbracoObjectType,
         SyncValueMapperCollection syncMappers,
         IUserService userService)
-        : base(entityService, languageService, relationService, shortStringHelper, logger, umbracoObjectType, syncMappers)
+        : this(entityService, languageService, relationService, shortStringHelper, logger, umbracoObjectType, syncMappers, userService, SyncSegmentMapperCollection.Empty)
+    { }
+
+    protected PublishableContentBaseSerializer(
+        IEntityService entityService,
+        ILanguageService languageService,
+        IRelationService relationService,
+        IShortStringHelper shortStringHelper,
+        ILogger<ContentSerializerBase<TObject>> logger,
+        UmbracoObjectTypes umbracoObjectType,
+        SyncValueMapperCollection syncMappers,
+        IUserService userService,
+        SyncSegmentMapperCollection segmentMappers)
+        : base(entityService, languageService, relationService, shortStringHelper, logger, umbracoObjectType, syncMappers, segmentMappers)
     {
         _userService = userService;
     }
