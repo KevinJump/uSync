@@ -200,20 +200,11 @@ internal class uSyncManagementService : ISyncManagementService
     private static string GetOperationType(HandlerActions action)
         => $"{OperationTypePrefix}:{action}";
 
-    /// <summary>
-    ///  parse the action from a request, only accepting the named actions.
-    /// </summary>
-    /// <remarks>
-    ///  Enum.TryParse also accepts numbers and comma lists that aren't actions.
-    /// </remarks>
-    private static bool TryGetAction(string? value, out HandlerActions action)
-        => Enum.TryParse(value, out action) && Enum.IsDefined(action);
-
     public async Task<PerformActionResponse> PerformActionAsync(PerformActionRequest actionRequest, IUser? user)
     {
         // the action comes from the request, so it is checked here and only the
         // parsed value is ever logged or echoed back, never the request text.
-        if (TryGetAction(actionRequest.Action, out var action) is false)
+        if (HandlerActions.TryParseAction(actionRequest.Action, out var action) is false)
         {
             _logger.LogWarning("uSync action request rejected, the action is not a known action");
             return new PerformActionResponse
@@ -252,7 +243,7 @@ internal class uSyncManagementService : ISyncManagementService
 
     private async Task<PerformActionResponse> PerformBackgroundActionAsync(PerformActionRequest actionRequest, IUser? user)
     {
-        if (TryGetAction(actionRequest.Action, out var action) is false)
+        if (HandlerActions.TryParseAction(actionRequest.Action, out var action) is false)
             throw new ArgumentException("Invalid action");
 
         var requestId = GetRequestId(actionRequest);
@@ -484,7 +475,7 @@ internal class uSyncManagementService : ISyncManagementService
 
     private async Task<PerformActionResponse> PerformActionInternalAsync(bool isFirstRequest, PerformActionRequest actionRequest, IUser? user, Guid? operationId = null)
     {
-        if (TryGetAction(actionRequest.Action, out var action) is false)
+        if (HandlerActions.TryParseAction(actionRequest.Action, out var action) is false)
             throw new ArgumentException("Invalid action");
 
         var handlers = _syncActionService.GetActionHandlers(action, actionRequest.Options)
