@@ -9,6 +9,7 @@ using Umbraco.Extensions;
 using uSync.Backoffice.Management.Api.Models;
 using uSync.BackOffice;
 using uSync.BackOffice.Configuration;
+using uSync.BackOffice.Extensions;
 using uSync.BackOffice.Hubs;
 using uSync.BackOffice.Models;
 using uSync.BackOffice.Services;
@@ -193,6 +194,20 @@ internal class uSyncManagementService : ISyncManagementService
 
     public async Task<PerformActionResponse> PerformActionAsync(PerformActionRequest actionRequest, IUser? user)
     {
+        // the action comes from the request, so it is checked here and only the
+        // parsed value is ever logged or echoed back, never the request text.
+        if (HandlerActions.TryParseAction(actionRequest.Action, out var action) is false)
+        {
+            _logger.LogWarning("uSync action request rejected, the action is not a known action");
+            return new PerformActionResponse
+            {
+                RequestId = actionRequest.RequestId ?? string.Empty,
+                Complete = true,
+                InBackground = false,
+                Message = "Invalid action"
+            };
+        }
+
         if (_configService.Settings.ProcessingMode == SyncProcessingMode.Background)
         {
             return await PerformBackgroundActionAsync(actionRequest, user);
@@ -206,7 +221,7 @@ internal class uSyncManagementService : ISyncManagementService
         {
             // return the reason, rather than a 500 the backoffice can only report
             // as "a fatal server error" (e.g. two files in the folder share a key).
-            _logger.LogError(ex, "uSync {action} failed", actionRequest.Action);
+            _logger.LogError(ex, "uSync {action} failed", action);
             return new PerformActionResponse
             {
                 RequestId = actionRequest.RequestId ?? string.Empty,
@@ -220,8 +235,8 @@ internal class uSyncManagementService : ISyncManagementService
 
     private async Task<PerformActionResponse> PerformBackgroundActionAsync(PerformActionRequest actionRequest, IUser? user)
     {
-        if (Enum.TryParse(actionRequest.Action, out HandlerActions action) is false)
-            throw new ArgumentException($"Invalid action {actionRequest.Action}");
+        if (HandlerActions.TryParseAction(actionRequest.Action, out var action) is false)
+            throw new ArgumentException("Invalid action");
 
         var requestId = GetRequestId(actionRequest);
         actionRequest.RequestId = requestId.ToString();
@@ -452,8 +467,8 @@ internal class uSyncManagementService : ISyncManagementService
 
     private async Task<PerformActionResponse> PerformActionInternalAsync(bool isFirstRequest, PerformActionRequest actionRequest, IUser? user, Guid? operationId = null)
     {
-        if (Enum.TryParse(actionRequest.Action, out HandlerActions action) is false)
-            throw new ArgumentException($"Invalid action {actionRequest.Action}");
+        if (HandlerActions.TryParseAction(actionRequest.Action, out var action) is false)
+            throw new ArgumentException("Invalid action");
 
         var handlers = _syncActionService.GetActionHandlers(action, actionRequest.Options)
             .ToList();

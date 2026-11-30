@@ -23,6 +23,7 @@ public class ContentTemplateSerializer : ContentSerializer, ISyncSerializer<ICon
     private readonly IContentTypeService _contentTypeService;
     private readonly IContentBlueprintContainerService _containerService;
 
+    [Obsolete("Use the constructor with SyncSegmentMapperCollection, will be removed in v19")]
     public ContentTemplateSerializer(
         IEntityService entityService,
         ILanguageService languageService,
@@ -36,7 +37,24 @@ public class ContentTemplateSerializer : ContentSerializer, ISyncSerializer<ICon
         ITemplateService templateService,
         ISyncDocumentUrlCleaner urlCleaner,
         IContentBlueprintContainerService containerService)
-        : base(entityService, languageService, relationService, shortStringHelper, logger, contentService, syncMappers, userService, templateService, urlCleaner)
+        : this(entityService, languageService, relationService, shortStringHelper, logger, contentService, contentTypeService, syncMappers, userService, templateService, urlCleaner, containerService, SyncSegmentMapperCollection.Empty)
+    { }
+
+    public ContentTemplateSerializer(
+        IEntityService entityService,
+        ILanguageService languageService,
+        IRelationService relationService,
+        IShortStringHelper shortStringHelper,
+        ILogger<ContentTemplateSerializer> logger,
+        IContentService contentService,
+        IContentTypeService contentTypeService,
+        SyncValueMapperCollection syncMappers,
+        IUserService userService,
+        ITemplateService templateService,
+        ISyncDocumentUrlCleaner urlCleaner,
+        IContentBlueprintContainerService containerService,
+        SyncSegmentMapperCollection segmentMappers)
+        : base(entityService, languageService, relationService, shortStringHelper, logger, contentService, syncMappers, userService, templateService, urlCleaner, segmentMappers)
     {
         _contentTypeService = contentTypeService;
         _containerService = containerService;
