@@ -26,6 +26,7 @@ public class MediaSerializer : ContentSerializerBase<IMedia>, ISyncSerializer<IM
 {
     private readonly IMediaService _mediaService;
 
+    [Obsolete("Use the constructor with SyncSegmentMapperCollection, will be removed in v19")]
     public MediaSerializer(
         IEntityService entityService,
         ILanguageService languageService,
@@ -34,7 +35,19 @@ public class MediaSerializer : ContentSerializerBase<IMedia>, ISyncSerializer<IM
         ILogger<MediaSerializer> logger,
         IMediaService mediaService,
         SyncValueMapperCollection syncMappers)
-        : base(entityService, languageService, relationService, shortStringHelper, logger, UmbracoObjectTypes.Media, syncMappers)
+        : this(entityService, languageService, relationService, shortStringHelper, logger, mediaService, syncMappers, SyncSegmentMapperCollection.Empty)
+    { }
+
+    public MediaSerializer(
+        IEntityService entityService,
+        ILanguageService languageService,
+        IRelationService relationService,
+        IShortStringHelper shortStringHelper,
+        ILogger<MediaSerializer> logger,
+        IMediaService mediaService,
+        SyncValueMapperCollection syncMappers,
+        SyncSegmentMapperCollection segmentMappers)
+        : base(entityService, languageService, relationService, shortStringHelper, logger, UmbracoObjectTypes.Media, syncMappers, segmentMappers)
     {
         this._mediaService = mediaService;
         this.relationAlias = Constants.Conventions.RelationTypes.RelateParentMediaFolderOnDeleteAlias;

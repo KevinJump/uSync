@@ -54,6 +54,11 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
 
     protected SyncValueMapperCollection syncMappers;
 
+    /// <summary>
+    ///  translates segment aliases between this site and the uSync file.
+    /// </summary>
+    protected SyncSegmentMapperCollection segmentMappers;
+
     protected readonly IShortStringHelper shortStringHelper;
 
     protected ILanguageService _languageService;
@@ -61,6 +66,7 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
 
     protected string relationAlias = string.Empty;
 
+    [Obsolete("Use the constructor with SyncSegmentMapperCollection, will be removed in v19")]
     public ContentSerializerBase(
         IEntityService entityService,
         ILanguageService languageService,
@@ -69,12 +75,25 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
         ILogger<ContentSerializerBase<TObject>> logger,
         UmbracoObjectTypes umbracoObjectType,
         SyncValueMapperCollection syncMappers)
+        : this(entityService, languageService, relationService, shortStringHelper, logger, umbracoObjectType, syncMappers, SyncSegmentMapperCollection.Empty)
+    { }
+
+    public ContentSerializerBase(
+        IEntityService entityService,
+        ILanguageService languageService,
+        IRelationService relationService,
+        IShortStringHelper shortStringHelper,
+        ILogger<ContentSerializerBase<TObject>> logger,
+        UmbracoObjectTypes umbracoObjectType,
+        SyncValueMapperCollection syncMappers,
+        SyncSegmentMapperCollection segmentMappers)
         : base(entityService, logger)
     {
         this.shortStringHelper = shortStringHelper;
 
         this.umbracoObjectType = umbracoObjectType;
         this.syncMappers = syncMappers;
+        this.segmentMappers = segmentMappers;
 
         _languageService = languageService;
         this.relationService = relationService;
@@ -303,7 +322,11 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
                     valueNode.Add(new XAttribute("Culture", value.Culture.EnsureCultureCode() ?? string.Empty));
 
                 if (hasSegment)
-                    valueNode.Add(new XAttribute("Segment", value.Segment!));
+                {
+                    // the segments setting holds this site's aliases, so validNode (above)
+                    // checks the alias before it is mapped for the file.
+                    valueNode.Add(new XAttribute("Segment", await segmentMappers.GetExportSegmentAsync(value.Segment) ?? string.Empty));
+                }
 
                 if (validNode)
                 {
@@ -339,11 +362,14 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
 
             if (elements.Count > 0)
             {
-                // we sort them at the end because we might end up adding a blank culture value last. 
+                // we sort them at the end because we might end up adding a blank culture value last.
+                // segments are sorted by the alias written to the file (after mapping), otherwise
+                // they come out in whatever order the item holds them, which differs between an
+                // unsaved item and the database, and between sites.
                 var propertyNode = new XElement(property.Alias);
                 propertyNode.Add(elements
                     .OrderBy(x => x.Attribute("Culture").ValueOrDefault(""))
-                    .ThenBy(x => x.Attribute("Segment").ValueOrDefault("")));
+                    .ThenBy(x => x.Attribute("Segment").ValueOrDefault(""), StringComparer.Ordinal));
                 node.Add(propertyNode);
             }
         }
@@ -598,7 +624,8 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
                 {
                     // note properties write out 'Culture' not 'Cultures' so we shouldn't use the helper methods here, they break it :( 
                     var culture = value.Attribute("Culture").ValueOrDefault(string.Empty);
-                    var segment = value.Attribute("Segment").ValueOrDefault(string.Empty);
+                    var segment = await segmentMappers.GetImportSegmentAsync(
+                        value.Attribute("Segment").ValueOrDefault(string.Empty)) ?? string.Empty;
 
                     var propValue = value.ValueOrDefault(string.Empty);
 
@@ -696,7 +723,7 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
                 }
 
                 if (!keepMissingSegments)
-                    changes.AddRange(RemoveMissingSegmentValues(item, current, values, activeCultures, activeSegments));
+                    changes.AddRange(RemoveMissingSegmentValues(item, current, await GetFileSegmentValuesAsync(values), activeCultures, activeSegments));
             }
             else
             {
@@ -717,16 +744,9 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
     ///  from the source we clear it here (the property then falls back to the default value).
     ///  only cultures and segments covered by the file are touched, so partial files stay partial.
     /// </remarks>
-    private IEnumerable<uSyncChange> RemoveMissingSegmentValues(TObject item, IProperty current, List<XElement> values, IList<string> activeCultures, IList<string> activeSegments)
+    private IEnumerable<uSyncChange> RemoveMissingSegmentValues(TObject item, IProperty current, List<(string Culture, string Segment)> fileValues, IList<string> activeCultures, IList<string> activeSegments)
     {
         if (!current.PropertyType.VariesBySegment()) yield break;
-
-        var fileValues = values
-            .Select(x => (
-                Culture: x.Attribute("Culture").ValueOrDefault(string.Empty),
-                Segment: x.Attribute("Segment").ValueOrDefault(string.Empty)))
-            .Where(x => !string.IsNullOrEmpty(x.Segment))
-            .ToList();
 
         var missing = current.Values
             .Where(x => !string.IsNullOrEmpty(x.Segment) && x.EditedValue is not null)
@@ -742,6 +762,25 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
             item.SetValue(current.Alias, null, value.Culture, value.Segment);
             yield return uSyncChange.Delete($"Property/{current.Alias}", current.Alias, value.Segment);
         }
+    }
+
+    /// <summary>
+    ///  the culture and segment of each segment value in the file, with the segment mapped
+    ///  to this site's alias (so it can be compared with the values on the item).
+    /// </summary>
+    private async Task<List<(string Culture, string Segment)>> GetFileSegmentValuesAsync(List<XElement> values)
+    {
+        var fileValues = new List<(string Culture, string Segment)>();
+        foreach (var value in values)
+        {
+            var segment = value.Attribute("Segment").ValueOrDefault(string.Empty);
+            if (string.IsNullOrEmpty(segment)) continue;
+
+            fileValues.Add((
+                value.Attribute("Culture").ValueOrDefault(string.Empty),
+                await segmentMappers.GetImportSegmentAsync(segment) ?? segment));
+        }
+        return fileValues;
     }
 
     /// <summary>
@@ -1085,9 +1124,7 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
     /// </remarks>
     protected override async Task<SyncAttempt<TObject>> ProcessDeleteAsync(XElement node, Guid key, string alias, SyncSerializerOptions options)
     {
-        if (CanMoveToRecycleBin is false
-            || IsDeleteFromRecycleBin(node)
-            || options.GetSetting(uSyncConstants.DefaultSettings.MoveToRecycleBin, uSyncConstants.DefaultSettings.MoveToRecycleBin_Default) is false)
+        if (DeleteMovesToRecycleBin(node, options) is false)
             return await base.ProcessDeleteAsync(node, key, alias, options);
 
         var item = await FindItemAsync(key);
@@ -1122,6 +1159,30 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
     private static bool IsDeleteFromRecycleBin(XElement node)
         => uSyncConstants.Xml.RecycleBinDelete.Equals(
             node.Attribute(uSyncConstants.Xml.RecycleBin)?.Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///  will importing this delete move the item to the recycle bin (rather than delete it)?
+    /// </summary>
+    private bool DeleteMovesToRecycleBin(XElement node, SyncSerializerOptions options)
+        => CanMoveToRecycleBin
+            && IsDeleteFromRecycleBin(node) is false
+            && options.GetSetting(uSyncConstants.DefaultSettings.MoveToRecycleBin, uSyncConstants.DefaultSettings.MoveToRecycleBin_Default);
+
+    /// <summary>
+    ///  a delete that moves the item to the recycle bin is no change when the item is already
+    ///  in the bin, the same as the import (otherwise reports show the delete every time).
+    /// </summary>
+    public override async Task<ChangeType> IsCurrentAsync(XElement node, XElement? current, SyncSerializerOptions options)
+    {
+        if (current is not null
+            && node.IsEmptyItem()
+            && node.GetEmptyAction() == SyncActionType.Delete
+            && DeleteMovesToRecycleBin(node, options)
+            && current.Element(uSyncConstants.Xml.Info)?.Element("Trashed").ValueOrDefault(false) is true)
+            return ChangeType.NoChange;
+
+        return await base.IsCurrentAsync(node, current, options);
+    }
 
     public override async Task<SyncAttempt<XElement>> SerializeEmptyAsync(TObject item, SyncActionType change, string alias)
     {
