@@ -9,6 +9,49 @@ re-export), see [`changes/format.md`](changes/format.md).
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 History is backfilled from the v18 release history starting at `v18.0.0`.
 
+## [18.3.4] - 2026-11-30
+
+### Added
+
+- **Recycle bin items can sync as deletes.** Two opt-in handler settings,
+  both off by default. `ExportTrashedAsDelete` exports content and media in
+  the recycle bin as a delete instead of the item. `MoveToRecycleBin` makes
+  an imported delete move the item to the target's recycle bin instead of
+  deleting it. Emptying the bin is always a real delete on the target.
+  (#1304, #1315)
+
+- **Segment mappers.** A new `ISyncSegmentMapper` extension point lets a
+  package translate content segment aliases that differ between sites (for
+  example Umbraco Engage A/B test variants) as content is serialized and
+  imported. (#1312)
+
+- **`uSync.FolderChecks` package.** The offline uSync folder checks now live
+  in their own dependency-free package, which the "uSync - Folder Clash
+  check" health check uses. (#1294, #1305)
+
+### Changed
+
+- **Folder check details in the back office.** The folder integrity health
+  check now shows which files are affected, with line numbers, and how to fix
+  them, not just counts. (#1306)
+
+### Fixed
+
+- **Moving an item keeps its property changes.** An import that changed both
+  an item's parent and its values moved the item but lost the value changes
+  until a second import. (#1300, #1301)
+
+- **Failed sync actions say why.** When a report, import or export throws,
+  the dashboard shows the error message instead of a generic server error,
+  and the buttons stop spinning. (#1309)
+
+- **Request text is kept out of the logs.** The action name from a sync
+  request is validated before anything is logged. (#1314)
+
+- **Segment values are sorted.** Segment values for a property are written in
+  a stable order, so reports no longer show changes when nothing changed.
+  (#1313)
+
 ## [18.3.3] - 2026-11-24
 
 ### Fixed
