@@ -357,9 +357,14 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
 
             if (elements.Count > 0)
             {
-                // we sort them at the end because we might end up adding a blank culture value last. 
+                // we sort them at the end because we might end up adding a blank culture value last.
+                // segments are sorted by the alias written to the file (after mapping), otherwise
+                // they come out in whatever order the item holds them, which differs between an
+                // unsaved item and the database, and between sites.
                 var propertyNode = new XElement(property.Alias);
-                propertyNode.Add(elements.OrderBy(x => x.Attribute("Culture").ValueOrDefault("")));
+                propertyNode.Add(elements
+                    .OrderBy(x => x.Attribute("Culture").ValueOrDefault(""))
+                    .ThenBy(x => x.Attribute("Segment").ValueOrDefault(""), StringComparer.Ordinal));
                 node.Add(propertyNode);
             }
         }
