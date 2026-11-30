@@ -47,6 +47,10 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
     protected UmbracoObjectTypes umbracoObjectType;
     protected SyncValueMapperCollection syncMappers;
 
+    /// <summary>
+    ///  translates segment aliases between this site and the uSync file.
+    /// </summary>
+    protected SyncSegmentMapperCollection segmentMappers;
 
     protected readonly IShortStringHelper shortStringHelper;
 
@@ -55,6 +59,7 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
 
     protected string relationAlias = string.Empty;
 
+    [Obsolete("Use the constructor with SyncSegmentMapperCollection, will be removed in v19")]
     public ContentSerializerBase(
         IEntityService entityService,
         ILanguageService languageService,
@@ -63,12 +68,25 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
         ILogger<ContentSerializerBase<TObject>> logger,
         UmbracoObjectTypes umbracoObjectType,
         SyncValueMapperCollection syncMappers)
+        : this(entityService, languageService, relationService, shortStringHelper, logger, umbracoObjectType, syncMappers, SyncSegmentMapperCollection.Empty)
+    { }
+
+    public ContentSerializerBase(
+        IEntityService entityService,
+        ILanguageService languageService,
+        IRelationService relationService,
+        IShortStringHelper shortStringHelper,
+        ILogger<ContentSerializerBase<TObject>> logger,
+        UmbracoObjectTypes umbracoObjectType,
+        SyncValueMapperCollection syncMappers,
+        SyncSegmentMapperCollection segmentMappers)
         : base(entityService, logger)
     {
         this.shortStringHelper = shortStringHelper;
 
         this.umbracoObjectType = umbracoObjectType;
         this.syncMappers = syncMappers;
+        this.segmentMappers = segmentMappers;
 
         _languageService = languageService;
         this.relationService = relationService;
@@ -300,7 +318,9 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
 
                 if (hasSegment)
                 {
-                    valueNode.Add(new XAttribute("Segment", value.Segment ?? string.Empty));
+                    // the segments setting holds this site's aliases, so validNode (above)
+                    // checks the alias before it is mapped for the file.
+                    valueNode.Add(new XAttribute("Segment", await segmentMappers.GetExportSegmentAsync(value.Segment) ?? string.Empty));
                 }
 
                 if (validNode)
@@ -609,7 +629,8 @@ public abstract class ContentSerializerBase<TObject> : SyncTreeSerializerBase<TO
                 foreach (var value in values)
                 {
                     var culture = value.Attribute("Culture").ValueOrDefault(string.Empty);
-                    var segment = value.Attribute("Segment").ValueOrDefault(string.Empty);
+                    var segment = await segmentMappers.GetImportSegmentAsync(
+                        value.Attribute("Segment").ValueOrDefault(string.Empty)) ?? string.Empty;
                     var propValue = value.ValueOrDefault(string.Empty);
 
                     if (logger.IsEnabled(LogLevel.Trace))

@@ -37,7 +37,22 @@ public class ContentSerializer : ContentSerializerBase<IContent>, ISyncSerialize
         SyncValueMapperCollection syncMappers,
         IUserService userService,
         ITemplateService templateService
-    ) : this(entityService, languageService, relationService, shortStringHelper, logger, contentService, syncMappers, userService, templateService, null)
+    ) : this(entityService, languageService, relationService, shortStringHelper, logger, contentService, syncMappers, userService, templateService, null, SyncSegmentMapperCollection.Empty)
+    { }
+
+    [Obsolete("Use the constructor with SyncSegmentMapperCollection, will be removed in v19")]
+    public ContentSerializer(
+        IEntityService entityService,
+        ILanguageService languageService,
+        IRelationService relationService,
+        IShortStringHelper shortStringHelper,
+        ILogger<ContentSerializer> logger,
+        IContentService contentService,
+        SyncValueMapperCollection syncMappers,
+        IUserService userService,
+        ITemplateService templateService,
+        ISyncDocumentUrlCleaner? urlCleaner)
+        : this(entityService, languageService, relationService, shortStringHelper, logger, contentService, syncMappers, userService, templateService, urlCleaner, SyncSegmentMapperCollection.Empty)
     { }
 
     public ContentSerializer(
@@ -50,8 +65,9 @@ public class ContentSerializer : ContentSerializerBase<IContent>, ISyncSerialize
         SyncValueMapperCollection syncMappers,
         IUserService userService,
         ITemplateService templateService,
-        ISyncDocumentUrlCleaner? urlCleaner)
-        : base(entityService, languageService, relationService, shortStringHelper, logger, UmbracoObjectTypes.Document, syncMappers)
+        ISyncDocumentUrlCleaner? urlCleaner,
+        SyncSegmentMapperCollection segmentMappers)
+        : base(entityService, languageService, relationService, shortStringHelper, logger, UmbracoObjectTypes.Document, syncMappers, segmentMappers)
     {
         this.contentService = contentService;
 
