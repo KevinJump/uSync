@@ -215,7 +215,9 @@ internal class uSyncManagementService : ISyncManagementService
         {
             // return the reason, rather than a 500 the backoffice can only report
             // as "a fatal server error" (e.g. two files in the folder share a key).
-            _logger.LogError(ex, "uSync {action} failed", actionRequest.Action);
+            // the action comes from the request, so strip line breaks before logging it.
+            _logger.LogError(ex, "uSync {action} failed",
+                actionRequest.Action?.Replace("\r", string.Empty).Replace("\n", string.Empty));
             return new PerformActionResponse
             {
                 RequestId = actionRequest.RequestId ?? string.Empty,
