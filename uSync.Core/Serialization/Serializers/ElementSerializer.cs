@@ -24,6 +24,7 @@ public class ElementSerializer : PublishableContentBaseSerializer<IElement>, ISy
     private readonly IElementEditingService _elementEditingService;
     private readonly IIdKeyMap _keyMap;
 
+    [Obsolete("Use the constructor with SyncSegmentMapperCollection, will be removed in v19")]
     public ElementSerializer(
         IEntityService entityService,
         ILanguageService languageService,
@@ -37,8 +38,27 @@ public class ElementSerializer : PublishableContentBaseSerializer<IElement>, ISy
         IUserService userService,
         IElementEditingService elementEditingService,
         IIdKeyMap keyMap)
+        : this(entityService, languageService, relationService, shortStringHelper, logger, syncMappers,
+            elementService, containerService, contentTypeService, userService, elementEditingService, keyMap,
+            SyncSegmentMapperCollection.Empty)
+    { }
+
+    public ElementSerializer(
+        IEntityService entityService,
+        ILanguageService languageService,
+        IRelationService relationService,
+        IShortStringHelper shortStringHelper,
+        ILogger<ContentSerializerBase<IElement>> logger,
+        SyncValueMapperCollection syncMappers,
+        IElementService elementService,
+        IElementContainerService containerService,
+        IContentTypeService contentTypeService,
+        IUserService userService,
+        IElementEditingService elementEditingService,
+        IIdKeyMap keyMap,
+        SyncSegmentMapperCollection segmentMappers)
         : base(entityService, languageService, relationService, shortStringHelper, logger,
-            UmbracoObjectTypes.Element, syncMappers, userService)
+            UmbracoObjectTypes.Element, syncMappers, userService, segmentMappers)
     {
         _elementService = elementService;
         _containerService = containerService;
