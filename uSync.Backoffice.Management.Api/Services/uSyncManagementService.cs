@@ -10,6 +10,7 @@ using uSync.Backoffice.Management.Api.Extensions;
 using uSync.Backoffice.Management.Api.Models;
 using uSync.BackOffice;
 using uSync.BackOffice.Configuration;
+using uSync.BackOffice.Extensions;
 using uSync.BackOffice.Hubs;
 using uSync.BackOffice.Models;
 using uSync.BackOffice.Services;

@@ -1,6 +1,6 @@
 using NUnit.Framework;
 
-using uSync.BackOffice;
+using uSync.BackOffice.Extensions;
 using uSync.BackOffice.SyncHandlers.Models;
 
 namespace uSync.Tests.Extensions;
