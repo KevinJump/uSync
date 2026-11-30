@@ -140,14 +140,26 @@ public class ContentSegmentMapperTests : UmbracoIntegrationTest
     [Test]
     public async Task IsCurrent_UnchangedContent_ReportsNoChange()
     {
-        // export what is saved: segment values are only ordered by culture, so an
-        // unsaved item can list its segments in a different order to the database.
-        var content = CreateSegmentedContent();
-        var node = await Export(ContentService.GetById(content.Key)!);
+        // the unsaved item holds its segments in a different order to the database.
+        var node = await Export(CreateSegmentedContent());
 
         var change = await Serializer.IsCurrentAsync(node, new SyncSerializerOptions());
 
         Assert.That(change, Is.EqualTo(ChangeType.NoChange));
+    }
+
+    [Test]
+    public async Task Export_SortsSegmentsByFileAlias()
+    {
+        // on the site test_1 sorts before test_b, in the file test_b sorts before test_key.
+        var content = CreateSegmentedContent();
+        content.SetValue("title", "b", segment: "test_b");
+        ContentService.Save(content);
+
+        var node = await Export(content);
+
+        Assert.That(node.Descendants("Value").Select(x => x.Attribute("Segment")?.Value ?? ""),
+            Is.EqualTo(new[] { "", "other", "test_b", "test_key" }));
     }
 }
 
