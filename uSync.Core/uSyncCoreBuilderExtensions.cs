@@ -58,6 +58,10 @@ public static class uSyncCoreBuilderExtensions
         builder.WithCollectionBuilder<SyncValueMapperCollectionBuilder>()
             .Add(builder.TypeLoader.GetTypes<ISyncMapper>());
 
+        // segment mappers, (translate site specific segment aliases in content values)
+        // empty by default, packages add their own.
+        builder.WithCollectionBuilder<SyncSegmentMapperCollectionBuilder>();
+
 
         // serializers - turn umbraco objects into / from xml in memory. 
         builder.WithCollectionBuilder<SyncSerializerCollectionBuilder>()
