@@ -221,7 +221,7 @@ jobs:
             [ -d "$dir/node_modules" ] || continue
             echo "npm <- $dir"
             (cd "$dir" && npx --yes @cyclonedx/cyclonedx-npm@7.0.1 --omit dev --output-format JSON \
-              --output-file "$GITHUB_WORKSPACE/$out$(basename "$(cd "$dir" && pwd)").npm.cdx.json")
+              --output-file "$GITHUB_WORKSPACE/$out$(basename "$PWD").npm.cdx.json")
           done
 
       # keep a copy regardless of what happens on the push
