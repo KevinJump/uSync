@@ -181,6 +181,49 @@ jobs:
               -p:Version=${{ steps.version.outputs.version }}
           done
 
+      # CRA (Annex I part II): a CycloneDX SBOM for each package this release ships, plus
+      # one for each backoffice client's runtime npm dependencies (dev dependencies are
+      # build tools and @umbraco-cms/* is external, so neither ships; an empty list is a
+      # valid answer). They go into out_folder so the artifact upload keeps them, and are
+      # attached to the GitHub release. Package ids come from the .nupkg file names, so
+      # this step needs no list of projects and is the same in every repo.
+      - name: generate SBOMs
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="${{ env.out_folder }}"
+          dotnet tool install --global CycloneDX --version 6.3.2 > /dev/null
+          projects=$(git ls-files '*.csproj')
+          for pkg in "$out"*.nupkg; do
+            file=$(basename "$pkg" .nupkg)
+            id=$(printf '%s' "$file" | sed -E 's/\.[0-9]+\..*$//')
+            version=${file#"$id".}
+            project=$(printf '%s\n' "$projects" | grep -E "(^|/)${id}\.csproj$" | head -1 || true)
+            if [ -z "$project" ]; then
+              for p in $projects; do
+                if [ "$(dotnet msbuild "$p" -getProperty:PackageId 2> /dev/null | tr -d '\r')" = "$id" ]; then
+                  project=$p
+                  break
+                fi
+              done
+            fi
+            if [ -z "$project" ]; then
+              echo "::error::no project in the repo builds package $id"
+              exit 1
+            fi
+            echo "$id $version <- $project"
+            dotnet CycloneDX "$project" --recursive --disable-package-restore \
+              --set-type Library --set-name "$id" --set-version "$version" \
+              --output-format Json --output "$out" --filename "$id.$version.nuget.cdx.json"
+          done
+          for lock in $(git ls-files '*package-lock.json'); do
+            dir=$(dirname "$lock")
+            [ -d "$dir/node_modules" ] || continue
+            echo "npm <- $dir"
+            (cd "$dir" && npx --yes @cyclonedx/cyclonedx-npm@7.0.1 --omit dev --output-format JSON \
+              --output-file "$GITHUB_WORKSPACE/$out$(basename "$dir").npm.cdx.json")
+          done
+
       # keep a copy regardless of what happens on the push
       - name: upload packages as build artifact
         uses: actions/upload-artifact@v7
@@ -252,3 +295,32 @@ jobs:
             if [ -z "$current" ] || [ "$highest" = "$VERSION" ]; then tag=latest; else tag="latest-${major}"; fi
           fi
           npm publish --tag "$tag"
+
+  # Attaches the SBOMs to the GitHub release for this tag, so they are kept with
+  # the release for the CRA's 10 years. A job of its own so the release job, which
+  # holds the NuGet token, never gets write access to the repo.
+  sbom:
+    needs: release
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+          path: sbom
+
+      # /release creates the GitHub release before the tag exists. A tag pushed by
+      # hand has no release yet, so make one rather than lose the SBOM.
+      - name: attach SBOM to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            prerelease=""
+            case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --generate-notes $prerelease
+          fi
+          gh release upload "$GITHUB_REF_NAME" sbom/*.cdx.json --repo "$GITHUB_REPOSITORY" --clobber
