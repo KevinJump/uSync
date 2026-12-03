@@ -1,326 +1,65 @@
 name: Release to NuGet
 
-# Publishing is triggered by pushing a version tag:
-#
-#   git tag v17.4.0 && git push origin v17.4.0
-#
-# NOTE: "branches" and "tags" under push: are OR'd, not AND'd - a tag filter cannot
-# be restricted to a branch in the trigger itself. The tag has to be on a release
-# branch (v17/main, v18/main, ...), so that is enforced as a step below instead.
-
-permissions:
-  contents: read
-
+# A version tag (v*) releases: the shared workflow in Jumoo/workflows builds, packs and
+# writes the SBOMs, then the publish job below pushes to nuget.org. Run it by hand for a
+# rehearsal that builds exactly as a release does and publishes nothing; /release does that
+# before tagging.
 on:
   push:
     tags:
       - "v*"
-  # Rehearsal: /release runs this on the branch before tagging. It builds and packs
-  # exactly as a release does, but every step that checks the tag or publishes needs
-  # `github.event_name == 'push'`, so a rehearsal can never ship anything.
   workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  config: Release
-  out_folder: ./build-out/
-  solution_name: ./uSync.slnx
-  test_project: ./uSync.Tests/uSync.Tests.csproj
-  files_test_project: ./uSync.FolderChecks.Tests/uSync.FolderChecks.Tests.csproj
-  client_folder: ./uSync.Backoffice.Management.Client/usync-assets
-  history_client_folder: ./uSync.History/history-client
-  nuget_source: https://api.nuget.org/v3/index.json
+permissions:
+  contents: read
 
 jobs:
-  # Linux rather than Windows: nothing in the build needs Windows, and the ubuntu
-  # runners start and build noticeably faster. Project paths are case sensitive
-  # here, so the folder names below have to match the repo exactly.
-  release:
-    runs-on: ubuntu-latest
-
+  build:
+    uses: Jumoo/workflows/.github/workflows/release.yml@v1
     permissions:
-      contents: read
-      # required for trusted publishing - this is what lets the job request the
-      # short lived OIDC token that NuGet/login exchanges for a push key.
-      id-token: write
+      contents: write # attach the SBOMs to the GitHub release
+      id-token: write # npm trusted publishing
+    with:
+      projects: ./uSync.slnx
+      client_folders: |
+        ./uSync.Backoffice.Management.Client/usync-assets
+        ./uSync.History/history-client
+      test_projects: |
+        ./uSync.Tests/uSync.Tests.csproj
+        ./uSync.FolderChecks.Tests/uSync.FolderChecks.Tests.csproj
+      post_build: dotnet run -c Release --project ./uSync.SchemaGenerator/uSync.SchemaGenerator.csproj --no-build
+      pack_projects: |
+        ./uSync.FolderChecks/uSync.FolderChecks.csproj
+        ./uSync.Core/uSync.Core.csproj
+        ./uSync.AutoTemplates/uSync.AutoTemplates.csproj
+        ./uSync.BackOffice/uSync.BackOffice.csproj
+        ./uSync.Backoffice.Management.Api/uSync.Backoffice.Management.Api.csproj
+        ./uSync.Backoffice.Management.Client/uSync.Backoffice.Management.Client.csproj
+        ./uSync.BackOffice.Targets/uSync.BackOffice.Targets.csproj
+        ./uSync.Community.Contrib/uSync.Community.Contrib.csproj
+        ./uSync.Community.DataTypeSerializers/uSync.Community.DataTypeSerializers.csproj
+        ./uSync.Extend/uSync.Extend.csproj
+        ./uSync.History/uSync.History.csproj
+        ./uSync/uSync.csproj
+      npm_folders: ./uSync.Backoffice.Management.Client/usync-assets
+      npm_build_script: client:build
 
-    # This is load bearing: the trusted publishing policy on nuget.org names this
-    # environment, and the token exchange is rejected if the job doesn't run in an
-    # environment of exactly this name. Don't remove or rename it without updating
-    # the policy to match.
-    #
-    # Environment protection rules (required reviewers, wait timers) can be added on
-    # this environment in the repo settings if a manual approval gate before publish
-    # is wanted - nothing enforces one by default, so pushing the tag publishes.
-    # Publishing to NuGet cannot be undone; a version can be delisted but never
-    # replaced or reused.
+  # Here, not in the shared workflow: NuGet trusted publishing only accepts a token from a
+  # job in this repo's release.yml, running in the `nuget` environment the policy names.
+  # On a public repo, give that environment a required reviewer so the push waits for approval.
+  publish:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
     environment: nuget
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          # full history, the branch containment check below needs it
-          fetch-depth: 0
-
-      - name: check the tag looks like a version
-        id: version
-        run: |
-          if [ "$GITHUB_EVENT_NAME" != "push" ]; then
-            version="0.0.0-rehearsal.$GITHUB_RUN_NUMBER"
-            echo "version=$version" >> "$GITHUB_OUTPUT"
-            echo "Rehearsal on $GITHUB_REF_NAME, packing as $version"
-            exit 0
-          fi
-          version="${GITHUB_REF_NAME#v}"
-          if ! printf '%s' "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-            echo "::error::Tag '$GITHUB_REF_NAME' is not v{major}.{minor}.{patch}[-suffix]"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Releasing $version"
-
-      - name: check the tag is on a release branch
-        if: ${{ github.event_name == 'push' }}
-        run: |
-          # explicit, so this doesn't depend on exactly which refs checkout brought down.
-          # if the branches are missing the grep below finds nothing and we fail closed.
-          git fetch origin '+refs/heads/*:refs/remotes/origin/*' --quiet
-          branches=$(git branch -r --contains "$GITHUB_SHA" --format='%(refname:short)')
-          echo "Tagged commit is on:"
-          echo "$branches" | sed 's/^/  /'
-          if ! printf '%s\n' "$branches" | grep -qE '^origin/(v[0-9]+/)?main$'; then
-            echo "::error::Tag $GITHUB_REF_NAME is not on main or v{major}/main - refusing to publish"
-            exit 1
-          fi
-
-      - uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "lts/*"
-          cache: npm
-          cache-dependency-path: |
-            ${{ env.client_folder }}/package-lock.json
-            ${{ env.history_client_folder }}/package-lock.json
-
-      # Neither client project has an MSBuild target that runs npm (the one in
-      # uSync.Backoffice.Management.Client is commented out), and both wwwroot
-      # folders are gitignored, so the clients have to be built before dotnet build.
-      #
-      # --no-git-tag-version: npm would otherwise try to commit and tag the bump.
-      - name: Stamp version on NPM Package
-        working-directory: ${{ env.client_folder }}
-        run: npm version ${{ steps.version.outputs.version }} --no-git-tag-version --allow-same-version
-
-      - name: build uSync client
-        working-directory: ${{ env.client_folder }}
-        run: |
-          npm ci
-          npm run build
-
-      - name: build history client
-        working-directory: ${{ env.history_client_folder }}
-        run: |
-          npm ci
-          npm run build
-
-      # -p:Configuration matters here: uSync.Extend is excluded from the Debug solution
-      # configuration (<Build Solution="Debug|*" Project="false" /> in uSync.slnx), so a
-      # restore with no configuration defaults to Debug and silently skips it, leaving no
-      # project.assets.json for the Release build below to pick up.
-      - name: restore
-        run: dotnet restore ${{ env.solution_name }} --locked-mode -p:Configuration=${{ env.config }}
-
-      # the version is set here, not at pack time, so the assemblies carry it and the
-      # pack step below can reuse this build instead of rebuilding every project.
-      - name: build
-        run: >-
-          dotnet build ${{ env.solution_name }}
-          -c ${{ env.config }}
-          --no-restore
-          -p:ContinuousIntegrationBuild=true
-          -p:Version=${{ steps.version.outputs.version }}
-
-      # tags can be pushed straight from a build-files commit that never went through
-      # a PR, so this is the only gate the release actually goes through - worth
-      # running even though dotnet-build.yml already covers every merged PR.
-      - name: test
-        run: |
-          dotnet test ${{ env.test_project }} -c ${{ env.config }} --no-build
-          dotnet test ${{ env.files_test_project }} -c ${{ env.config }} --no-build
-
-      - name: pack
-        run: |
-          set -euo pipefail
-          projects=(
-            uSync.FolderChecks
-            uSync.Core
-            uSync.AutoTemplates
-            uSync.BackOffice
-            uSync.Backoffice.Management.Api
-            uSync.Backoffice.Management.Client
-            uSync.BackOffice.Targets
-            uSync.Community.Contrib
-            uSync.Community.DataTypeSerializers
-            uSync.Extend
-            uSync.History
-            uSync
-          )
-          for project in "${projects[@]}"; do
-            dotnet pack "./$project/$project.csproj" \
-              -c ${{ env.config }} \
-              --no-build \
-              --output ${{ env.out_folder }} \
-              -p:Version=${{ steps.version.outputs.version }}
-          done
-
-      # CRA (Annex I part II): a CycloneDX SBOM for each package this release ships, plus
-      # one for each backoffice client's runtime npm dependencies (dev dependencies are
-      # build tools and @umbraco-cms/* is external, so neither ships; an empty list is a
-      # valid answer). They go into out_folder so the artifact upload keeps them, and are
-      # attached to the GitHub release. Package ids come from the .nupkg file names, so
-      # this step needs no list of projects and is the same in every repo.
-      - name: generate SBOMs
-        shell: bash
-        run: |
-          set -euo pipefail
-          out="${{ env.out_folder }}"
-          dotnet tool install --global CycloneDX --version 6.3.2 > /dev/null
-          projects=$(git ls-files '*.csproj')
-          for pkg in "$out"*.nupkg; do
-            file=$(basename "$pkg" .nupkg)
-            id=$(printf '%s' "$file" | sed -E 's/\.[0-9]+\..*$//')
-            version=${file#"$id".}
-            project=$(printf '%s\n' "$projects" | grep -E "(^|/)${id}\.csproj$" | head -1 || true)
-            if [ -z "$project" ]; then
-              for p in $projects; do
-                if [ "$(dotnet msbuild "$p" -getProperty:PackageId 2> /dev/null | tr -d '\r')" = "$id" ]; then
-                  project=$p
-                  break
-                fi
-              done
-            fi
-            if [ -z "$project" ]; then
-              echo "::error::no project in the repo builds package $id"
-              exit 1
-            fi
-            echo "$id $version <- $project"
-            dotnet CycloneDX "$project" --recursive --disable-package-restore \
-              --set-type Library --set-name "$id" --set-version "$version" \
-              --output-format Json --output "$out" --filename "$id.$version.nuget.cdx.json"
-          done
-          for lock in $(git ls-files '*package-lock.json'); do
-            dir=$(dirname "$lock")
-            [ -d "$dir/node_modules" ] || continue
-            echo "npm <- $dir"
-            (cd "$dir" && npx --yes @cyclonedx/cyclonedx-npm@7.0.1 --omit dev --output-format JSON \
-              --output-file "$GITHUB_WORKSPACE/$out$(basename "$PWD").npm.cdx.json")
-          done
-
-      # keep a copy regardless of what happens on the push
-      - name: upload packages as build artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: nuget-release-${{ steps.version.outputs.version }}
-          path: ${{ env.out_folder }}
-
-      # Trusted publishing: exchanges this job's OIDC token for a short lived NuGet
-      # key, so there is no long lived secret in the repo to leak or rotate. It only
-      # works if a matching policy exists on nuget.org for this repo + workflow, and
-      # "user" must be the nuget.org account/org that owns that policy.
-      - name: nuget login
-        if: ${{ github.event_name == 'push' }}
-        id: nuget_login
-        uses: NuGet/login@v1
-        with:
-          user: ${{ vars.NUGET_USER || 'Jumoo' }}
-
-      # --skip-duplicate so re-running the workflow for an already-published version
-      # is a no-op rather than a failure. The matching .snupkg next to each .nupkg is
-      # pushed along with it.
-      - name: push to nuget
-        if: ${{ github.event_name == 'push' }}
-        env:
-          NUGET_API_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
-        run: |
-          set -euo pipefail
-          for package in ${{ env.out_folder }}*.nupkg; do
-            dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source ${{ env.nuget_source }} --skip-duplicate
-          done
-
-      # @jumoo/usync on npmjs.org, the client types other packages (uSync.Complete,
-      # the history client) build against. Trusted publishing again: needs a publisher
-      # on npmjs.org naming KevinJump/uSync, release.yml and the `nuget` environment,
-      # plus the id-token permission above. No npm token secret.
-      #
-      # Dist-tags are per Umbraco major, so a v17 patch after a v18 release doesn't
-      # take `latest`: latest (highest release), latest-{major} (older majors),
-      # next-{major} (rc). See jumoo-context's context/jumoo/npm-feed.md.
-      - name: publish npm package
-        if: ${{ github.event_name == 'push' }}
-        working-directory: ${{ env.client_folder }}
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          # trusted publishing needs npm >= 11.5.1; the npm bundled with setup-node may be older.
-          npm install -g npm@^11.5.1
-
-          # `npm run build` above writes to wwwroot; the published package is ./dist.
-          npm run client:build
-
-          # npm publishes whatever package.json says, so stamp it (already done above,
-          # kept so this step stands on its own).
-          npm version "$VERSION" --no-git-tag-version --allow-same-version
-
-          # npm has no --skip-duplicate, so re-running a release would otherwise fail.
-          name=$(node -p "require('./package.json').name")
-          if npm view "$name@$VERSION" version >/dev/null 2>&1; then
-            echo "::notice::$name $VERSION is already on npmjs.org - skipping."
-            exit 0
-          fi
-
-          major="${VERSION%%.*}"
-          if [ "${VERSION%%+*}" != "${VERSION%%-*}" ]; then
-            tag="next-${major}"
-          else
-            current=$(npm view "$name" dist-tags.latest 2>/dev/null || true)
-            highest=$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -1)
-            if [ -z "$current" ] || [ "$highest" = "$VERSION" ]; then tag=latest; else tag="latest-${major}"; fi
-          fi
-          npm publish --tag "$tag"
-
-  # Attaches the SBOMs to the GitHub release for this tag, so they are kept with
-  # the release for the CRA's 10 years. A job of its own so the release job, which
-  # holds the NuGet token, never gets write access to the repo.
-  sbom:
-    needs: release
-    if: ${{ github.event_name == 'push' }}
-    runs-on: ubuntu-latest
     permissions:
-      contents: write
+      id-token: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: Jumoo/workflows/.github/actions/nuget-push@v1
         with:
-          merge-multiple: true
-          path: sbom
-
-      # /release creates the GitHub release before the tag exists. A tag pushed by
-      # hand has no release yet, so make one rather than lose the SBOM.
-      - name: attach SBOM to the GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            prerelease=""
-            case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-              --verify-tag --generate-notes $prerelease
-          fi
-          gh release upload "$GITHUB_REF_NAME" sbom/*.cdx.json --repo "$GITHUB_REPOSITORY" --clobber
+          artifact: ${{ needs.build.outputs.artifact }}
+          user: ${{ vars.NUGET_USER || 'Jumoo' }}
