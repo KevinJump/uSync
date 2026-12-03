@@ -9,7 +9,7 @@
    
    All the bits of your Umbraco settings and content will now be saved to disk.
 
-   Repo   : https://github.com/KevinJump/uSync/
+   Repo   : https://github.com/Jumoo/uSync/
    Docs   : https://docs.jumoo.co.uk/usync/intro
    Forums : https://our.umbraco.com/packages/developer-tools/usync/usync/
 

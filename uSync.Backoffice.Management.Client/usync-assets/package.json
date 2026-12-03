@@ -29,10 +29,10 @@
 	],
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/KevinJump/uSync.git"
+		"url": "git+https://github.com/Jumoo/uSync.git"
 	},
 	"bugs": {
-		"url": "https://github.com/kevinjump/usync/issues"
+		"url": "https://github.com/Jumoo/uSync/issues"
 	},
 	"author": {
 		"name": "Jumoo Ltd",

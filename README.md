@@ -50,8 +50,8 @@ The uSync major version matches the Umbraco major version, so uSync 17 runs on U
 
 | Umbraco | uSync | Branch |
 | --- | --- | --- |
-| 17 (LTS) | 17.x | [`v17/main`](https://github.com/KevinJump/uSync/tree/v17/main) (default) |
-| 18 | 18.x | [`v18/main`](https://github.com/KevinJump/uSync/tree/v18/main) |
+| 17 (LTS) | 17.x | [`v17/main`](https://github.com/Jumoo/uSync/tree/v17/main) (default) |
+| 18 | 18.x | [`v18/main`](https://github.com/Jumoo/uSync/tree/v18/main) |
 
 See [Jumoo's support lifecycles](https://docs.jumoo.co.uk/SupportLifecycles) for how long each version gets fixes.
 
@@ -101,7 +101,7 @@ uSync is free and open source. [uSync.Complete](https://jumoo.co.uk/usync/comple
 
 Bug reports, ideas and pull requests are all welcome.
 
-- Report bugs and ask questions in [GitHub issues](https://github.com/KevinJump/uSync/issues). Say which Umbraco and uSync versions you run.
+- Report bugs and ask questions in [GitHub issues](https://github.com/Jumoo/uSync/issues). Say which Umbraco and uSync versions you run.
 - Larger changes are worth an issue first, so we can agree on the approach before you write the code.
 - Branch from `v17/main` and open your pull request against it. It is the default branch and the long-term support line. We merge changes forward into `v18/main` ourselves.
 
