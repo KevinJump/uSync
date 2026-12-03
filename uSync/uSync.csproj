@@ -19,7 +19,7 @@
 
 		<PackageTags>umbraco usync umbraco-marketplace</PackageTags>
 
-		<RepositoryUrl>https://github.com/KevinJump/uSync</RepositoryUrl>
+		<RepositoryUrl>https://github.com/Jumoo/uSync</RepositoryUrl>
 
 		<Copyright>Jumoo @ 2013-2025</Copyright>
 		<Description>Sync Umbraco to and from disk and between instances</Description>

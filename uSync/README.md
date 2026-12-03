@@ -2,7 +2,7 @@
 
 Keep your Umbraco settings in sync - uSync in an Umbraco package that takes the bits of Umbraco that are stored in a database and moves them to disk, so you can source control, copy and move your Umbraco site between computers and servers.
 
-![Importing with uSync](https://raw.githubusercontent.com/KevinJump/uSync/v9/main/screenshots/importing.gif)
+![Importing with uSync](https://raw.githubusercontent.com/Jumoo/uSync/v9/main/screenshots/importing.gif)
 
 uSync will read/write
 
