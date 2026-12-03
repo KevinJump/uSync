@@ -14,6 +14,19 @@ updates:
       # The Clean starter kit major tracks the Umbraco major (7 for v17, 8 for v18, 9 for v19).
       - dependency-name: "Clean"
         update-types: ["version-update:semver-major"]
+      # Packages that ship with .NET take its major version (10.x is .NET 10). A major
+      # bump needs a newer .NET than the Umbraco major this branch targets, so it moves
+      # with Umbraco, never on its own.
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Data.Sqlite*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.*"
+        update-types: ["version-update:semver-major"]
     groups:
       nuget-dependencies:
         patterns:
