@@ -2631,7 +2631,7 @@
       },
       "NUnit": {
         "type": "CentralTransitive",
-        "requested": "[3.14.0, )",
+        "requested": "[5.0.0, )",
         "resolved": "3.14.0",
         "contentHash": "R7iPwD7kbOaP3o2zldWJbWeMQAvDKD0uld27QvA3PAALl1unl7x0v2J7eGiJOYjimV/BuGT4VJmr45RjS7z4LA==",
         "dependencies": {
