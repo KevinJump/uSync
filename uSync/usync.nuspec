@@ -13,7 +13,7 @@
 		<releaseNotes>9.0 - Dotnet core version</releaseNotes>
 		<copyright>Jumoo @ 2013-2021</copyright>
 		<tags>Umbraco</tags>
-		<repository url="https://github.com/KevinJump/uSync8/tree/core/main" />
+		<repository url="https://github.com/Jumoo/uSync" />
 		<readme>docs\README.md</readme>
 		<dependencies>
 			<group targetFramework="net5.0">

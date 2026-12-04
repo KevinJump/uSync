@@ -15,7 +15,7 @@
 		
 		<PackageTags>umbraco usync</PackageTags>
 
-		<RepositoryUrl>https://github.com/KevinJump/uSync</RepositoryUrl>
+		<RepositoryUrl>https://github.com/Jumoo/uSync</RepositoryUrl>
 
 		<Description>Sync Umbraco to and from disk and between instances</Description>
 

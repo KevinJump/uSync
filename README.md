@@ -4,6 +4,9 @@
 
 # uSync
 
+[![uSync versions](https://releases.jumoo.co.uk/badges/versions/uSync.svg)](https://releases.jumoo.co.uk/package.html?name=uSync)
+[![uSync downloads](https://releases.jumoo.co.uk/badges/downloads/uSync.svg)](https://www.nuget.org/packages/uSync)
+
 uSync writes the parts of your Umbraco site that live in the database out to disk as files, and reads them back in.
 
 Once your document types, data types, templates and the rest are files, you can commit them to source control, review them in a pull request, and import them into another copy of the site. Make a change on your laptop, commit it, and the same change lands on the test and live servers when they import.
@@ -50,8 +53,8 @@ The uSync major version matches the Umbraco major version, so uSync 17 runs on U
 
 | Umbraco | uSync | Branch |
 | --- | --- | --- |
-| 17 (LTS) | 17.x | [`v17/main`](https://github.com/KevinJump/uSync/tree/v17/main) (default) |
-| 18 | 18.x | [`v18/main`](https://github.com/KevinJump/uSync/tree/v18/main) |
+| 17 (LTS) | 17.x | [`v17/main`](https://github.com/Jumoo/uSync/tree/v17/main) (default) |
+| 18 | 18.x | [`v18/main`](https://github.com/Jumoo/uSync/tree/v18/main) |
 
 See [Jumoo's support lifecycles](https://docs.jumoo.co.uk/SupportLifecycles) for how long each version gets fixes.
 
@@ -101,7 +104,7 @@ uSync is free and open source. [uSync.Complete](https://jumoo.co.uk/usync/comple
 
 Bug reports, ideas and pull requests are all welcome.
 
-- Report bugs and ask questions in [GitHub issues](https://github.com/KevinJump/uSync/issues). Say which Umbraco and uSync versions you run.
+- Report bugs and ask questions in [GitHub issues](https://github.com/Jumoo/uSync/issues). Say which Umbraco and uSync versions you run.
 - Larger changes are worth an issue first, so we can agree on the approach before you write the code.
 - Branch from `v17/main` and open your pull request against it. It is the default branch and the long-term support line. We merge changes forward into `v18/main` ourselves.
 
