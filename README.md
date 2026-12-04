@@ -4,6 +4,9 @@
 
 # uSync
 
+[![uSync versions](https://releases.jumoo.co.uk/badges/versions/uSync.svg)](https://releases.jumoo.co.uk/package.html?name=uSync)
+[![uSync downloads](https://releases.jumoo.co.uk/badges/downloads/uSync.svg)](https://www.nuget.org/packages/uSync)
+
 uSync writes the parts of your Umbraco site that live in the database out to disk as files, and reads them back in.
 
 Once your document types, data types, templates and the rest are files, you can commit them to source control, review them in a pull request, and import them into another copy of the site. Make a change on your laptop, commit it, and the same change lands on the test and live servers when they import.
